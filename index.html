@@ -1,6 +1,198 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SWARM | Artificial Life</title><link rel="stylesheet" href="./style.css"></head>
-<body><header><div><h1>SWARM<span> / 01</span></h1><p>BIO-MECHANICAL EVOLUTION SYSTEM</p></div><div><strong id="clock">12:00</strong><small> TIME REMAINING</small></div></header>
-<main><section class="panel"><div class="section-title">01 / Colony telemetry</div><div id="metrics" class="metrics"></div><div class="section-title">02 / Habitat controls</div><div id="controls"></div><p class="hint">All controls compete for a shared provisioning budget. Organisms act independently.</p><div class="section-title">03 / Intervention</div><article id="event">Awaiting simulation start.</article><div class="section-title">04 / Population history</div><canvas id="history" width="600" height="100"></canvas></section>
-<section class="panel habitat"><div class="section-title">05 / Live habitat <span id="status">STANDBY</span></div><canvas id="world" width="960" height="640"></canvas><div class="legend"><span>● Organic</span><span>● Mechanical</span><span>● Nutrients / power</span></div><article id="inspect">Select an organism to inspect its inherited traits.</article><div class="actions"><input id="seed" placeholder="Optional seed" aria-label="Random seed"><button id="start">Start experiment</button><button id="pause" disabled>Pause</button></div><article id="result" hidden></article></section></main>
-<footer>EXPERIMENTAL ARTIFICIAL LIFE · 12 MINUTE SESSION · SCIENCE-INSPIRED, NOT A PREDICTIVE BIOLOGICAL MODEL</footer><script type="module" src="./game.js"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="SWARM — a bio-mechanical artificial life simulator. Shape the conditions under which life evolves."
+    />
+    <meta name="theme-color" content="#05090d" />
+    <title>SWARM | Artificial Life</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='6' fill='%235ef2c0'/%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%237fb2ff' stroke-width='2' stroke-dasharray='4 4'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true"></span>
+        <div>
+          <h1>SWARM</h1>
+          <p>Bio-mechanical evolution system</p>
+        </div>
+      </div>
+
+      <div class="clock" role="timer" aria-label="Time remaining">
+        <svg viewBox="0 0 44 44" aria-hidden="true">
+          <circle class="clock-track" cx="22" cy="22" r="19" />
+          <circle id="clock-ring" class="clock-ring" cx="22" cy="22" r="19" />
+        </svg>
+        <div>
+          <strong id="clock">12:00</strong>
+          <small>remaining</small>
+        </div>
+      </div>
+
+      <div class="transport">
+        <span id="status" class="pill" data-state="standby">Standby</span>
+        <div class="segmented" role="group" aria-label="Simulation speed">
+          <button data-speed="1" aria-pressed="true">1×</button>
+          <button data-speed="2" aria-pressed="false">2×</button>
+          <button data-speed="4" aria-pressed="false">4×</button>
+        </div>
+        <button id="pause" class="icon-btn" disabled aria-label="Pause (Space)" title="Pause (Space)">
+          <span aria-hidden="true">❚❚</span>
+        </button>
+        <button id="help-btn" class="icon-btn" aria-label="Keyboard shortcuts (?)" title="Shortcuts (?)">
+          <span aria-hidden="true">?</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="hud hud-left" aria-label="Habitat controls">
+        <section class="card">
+          <h2><span>01</span> Habitat controls</h2>
+          <div id="controls"></div>
+          <div class="budget">
+            <div class="row"><span>Provisioning budget</span><strong id="budget-val">100</strong></div>
+            <div class="bar"><i id="budget-bar"></i></div>
+            <div class="row sub"><span>Demand</span><span id="demand-val">—</span></div>
+          </div>
+          <p class="hint">Supply, power and repair draw on one shared budget. Interventions cost budget too.</p>
+        </section>
+
+        <section class="card">
+          <h2><span>02</span> Objectives</h2>
+          <ul id="objectives" class="objectives"></ul>
+        </section>
+      </aside>
+
+      <section class="stage-wrap" aria-label="Live habitat">
+        <div class="stage" id="stage">
+          <canvas
+            id="world"
+            aria-label="Habitat simulation. Click an organism, or press N and P to cycle through organisms."
+            tabindex="0"
+          ></canvas>
+          <div class="stage-legend" aria-hidden="true">
+            <span class="dot organic"></span>Organic <span class="dot mech"></span>Mechanical
+            <span class="dot nutrient"></span>Nutrient node <span class="dot power"></span>Power node
+            <span class="dot heat"></span>Thermal zone
+          </div>
+
+          <article id="event" class="event-card" aria-live="polite" hidden>
+            <div class="event-head">
+              <span class="event-kind" id="event-kind"></span>
+              <span class="event-timer" id="event-timer"></span>
+            </div>
+            <h3 id="event-title"></h3>
+            <p id="event-desc"></p>
+            <div class="event-progress"><i id="event-bar"></i></div>
+            <div class="event-options" id="event-options"></div>
+          </article>
+
+          <div id="toasts" class="toasts" aria-live="polite"></div>
+
+          <div id="intro" class="overlay">
+            <div class="modal">
+              <p class="eyebrow">Experiment 01 · 12 minutes</p>
+              <h2 class="display">Shape the conditions.<br /><em>Let life decide.</em></h2>
+              <p class="lead">
+                Thirty organisms, organic and mechanical, each with eight inherited traits. You can't steer them. You
+                can only tune their world, and answer crises before they answer for you.
+              </p>
+              <ul class="howto">
+                <li><b>Tune</b> nutrient, power, mutation, cohesion and repair. They share one budget.</li>
+                <li><b>Respond</b> to events within 25 seconds, or the free option is chosen.</li>
+                <li><b>Inspect</b> any organism to see its genome compared with the colony.</li>
+                <li><b>Survive</b> 12 minutes and meet all six objectives.</li>
+              </ul>
+              <form id="start-form" class="start-row">
+                <input
+                  id="seed"
+                  placeholder="Seed (optional)"
+                  aria-label="Random seed"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <button id="start" class="primary" type="submit">Start experiment</button>
+              </form>
+              <div id="leaderboard" class="leaderboard"></div>
+            </div>
+          </div>
+
+          <div id="result" class="overlay" hidden>
+            <div class="modal">
+              <p class="eyebrow" id="result-eyebrow"></p>
+              <h2 class="display" id="result-title"></h2>
+              <div class="score">
+                <small>Score</small><strong id="result-score">0</strong><span id="result-best"></span>
+              </div>
+              <ul id="result-checks" class="objectives final"></ul>
+              <p class="lead" id="result-summary"></p>
+              <div class="start-row">
+                <button id="replay" class="ghost" type="button">Replay this seed</button>
+                <button id="new-run" class="primary" type="button">New experiment</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="help" class="overlay" hidden>
+            <div class="modal small">
+              <h2>Keyboard shortcuts</h2>
+              <dl class="keys">
+                <dt><kbd>Space</kbd></dt>
+                <dd>Pause / resume</dd>
+                <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt>
+                <dd>Choose an event option</dd>
+                <dt><kbd>S</kbd></dt>
+                <dd>Cycle speed 1× / 2× / 4×</dd>
+                <dt><kbd>N</kbd> <kbd>P</kbd></dt>
+                <dd>Select next / previous organism</dd>
+                <dt><kbd>Esc</kbd></dt>
+                <dd>Clear selection, close dialogs</dd>
+                <dt><kbd>R</kbd></dt>
+                <dd>Restart experiment</dd>
+                <dt><kbd>?</kbd></dt>
+                <dd>Show this help</dd>
+              </dl>
+              <button class="primary" type="button" data-close>Got it</button>
+            </div>
+          </div>
+        </div>
+        <section class="card log-card">
+          <h2><span>06</span> Event log</h2>
+          <ol id="log" class="log">
+            <li class="empty">No events yet. The first arrives around 0:45.</li>
+          </ol>
+        </section>
+      </section>
+
+      <aside class="hud hud-right" aria-label="Colony telemetry">
+        <section class="card">
+          <h2><span>03</span> Colony telemetry</h2>
+          <div id="metrics" class="metrics"></div>
+        </section>
+
+        <section class="card">
+          <h2><span>04</span> Population history</h2>
+          <canvas id="history" class="history" aria-label="Population over time"></canvas>
+        </section>
+
+        <section class="card">
+          <h2><span>05</span> Organism inspector</h2>
+          <div id="inspect" class="inspect" aria-live="polite">
+            <p class="empty">Click an organism, or press <kbd>N</kbd>, to inspect its inherited traits.</p>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <footer>Experimental artificial life · Science-inspired, not a predictive biological model</footer>
+    <script type="module" src="./game.js"></script>
+  </body>
+</html>
